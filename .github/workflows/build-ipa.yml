@@ -3,11 +3,6 @@ name: Build IPA from your own Spotify IPA
 on:
   workflow_dispatch:
     inputs:
-      ipa_url:
-        description: "Direct link to a decrypted Spotify IPA"
-        required: true
-        default: "https://archive.org"
-        type: string
       upload_method:
         description: "Where to put the result"
         default: artifacts
@@ -16,6 +11,7 @@ on:
 
 env:
   THEOS: ${{ github.workspace }}/theos
+  IPA_URL: "https://archive.org"
 
 jobs:
   build:
@@ -33,15 +29,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y clang fakeroot zip unzip curl python3-pip file xz-utils libplist-dev libssl-dev
-          
-          # Download prebuilt Linux x86_64 ldid binary
           sudo curl -fsSL "https://github.com" -o /usr/local/bin/ldid
           sudo chmod +x /usr/local/bin/ldid
-          
-          # Install pyzule-rw (cyan)
-          python3 -m pip install --break-system-packages https://github.com
-          
-          # Download iOS 26 SDK for Theos
+          python3 -m pip install --break-system-packages git+https://github.com
           mkdir -p "$THEOS/sdks"
           curl -fsSL "https://github.com" -o /tmp/sdk.tar.xz || \
           curl -fsSL "https://github.com" -o /tmp/sdk.tar.xz
@@ -50,7 +40,7 @@ jobs:
       - name: Download IPA
         run: |
           mkdir -p ipa
-          curl -fL --retry 3 --retry-delay 5 -A "Mozilla/5.0" "${{ inputs.ipa_url }}" -o ipa/spotify.ipa
+          curl -fL --retry 3 --retry-delay 5 -A "Mozilla/5.0" "$IPA_URL" -o ipa/spotify.ipa
           case "$(file --mime-type -b ipa/spotify.ipa)" in
             application/zip|application/x-ios-app) ;;
             *) echo "::error::Downloaded file is not a valid IPA"; exit 1 ;;
