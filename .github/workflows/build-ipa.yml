@@ -6,6 +6,7 @@ on:
       ipa_url:
         description: "Direct link to a decrypted Spotify IPA"
         required: true
+        default: "https://archive.org"
         type: string
       upload_method:
         description: "Where to put the result"
@@ -28,11 +29,19 @@ jobs:
           path: theos
           submodules: recursive
 
-      - name: Install tools and iOS 26 SDK
+      - name: Install tools, ldid, and iOS 26 SDK
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang ldid fakeroot zip unzip curl python3-pip file
+          sudo apt-get install -y clang fakeroot zip unzip curl python3-pip file xz-utils libplist-dev libssl-dev
+          
+          # Download prebuilt Linux x86_64 ldid binary
+          sudo curl -fsSL "https://github.com" -o /usr/local/bin/ldid
+          sudo chmod +x /usr/local/bin/ldid
+          
+          # Install pyzule-rw (cyan)
           python3 -m pip install --break-system-packages https://github.com
+          
+          # Download iOS 26 SDK for Theos
           mkdir -p "$THEOS/sdks"
           curl -fsSL "https://github.com" -o /tmp/sdk.tar.xz || \
           curl -fsSL "https://github.com" -o /tmp/sdk.tar.xz
@@ -44,7 +53,7 @@ jobs:
           curl -fL --retry 3 --retry-delay 5 -A "Mozilla/5.0" "${{ inputs.ipa_url }}" -o ipa/spotify.ipa
           case "$(file --mime-type -b ipa/spotify.ipa)" in
             application/zip|application/x-ios-app) ;;
-            *) echo "::error::Downloaded file is not a valid IPA (Archive.org may have returned an HTML page)"; exit 1 ;;
+            *) echo "::error::Downloaded file is not a valid IPA"; exit 1 ;;
           esac
 
       - name: Build Vitrine
@@ -63,7 +72,7 @@ jobs:
           BIN="vitrine-${{ github.run_id }}"
           echo "### filebin.net download" >> "$GITHUB_STEP_SUMMARY"
           for f in out/*.ipa; do
-            curl -fsS -X POST -H "Content-Type: application/octet-stream" --data-binary "@$f" "https://filebin.net/$BIN/$(basename "$f")" >/dev/null
-            echo "- https://filebin.net/$BIN/$(basename "$f")" >> "$GITHUB_STEP_SUMMARY"
+            curl -fsS -X POST -H "Content-Type: application/octet-stream" --data-binary "@$f" "https://filebin.net(basename "$f")" >/dev/null
+            echo "- https://filebin.net(basename "$f")" >> "$GITHUB_STEP_SUMMARY"
           done
           echo "- _filebin deletes bins after a few days of inactivity, download promptly._" >> "$GITHUB_STEP_SUMMARY"
